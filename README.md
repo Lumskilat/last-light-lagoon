@@ -1,6 +1,8 @@
 # Last Light Lagoon
 
-[![make.fun bounty](https://img.shields.io/badge/make.fun-best--fishing--game-blue)](https://make.fun/bounty/best-fishing-game-20261213-1200)
+[![make.fun bounty](https://make.fun/badge/best-fishing-game-20261213-1200.svg)](https://make.fun/bounty/best-fishing-game-20261213-1200)
+[![rank](https://make.fun/badge/best-fishing-game-20261213-1200/Lumskilat/last-light-lagoon/rank.svg)](https://make.fun/bounty/best-fishing-game-20261213-1200)
+[![reward](https://make.fun/badge/best-fishing-game-20261213-1200/Lumskilat/last-light-lagoon/reward.svg)](https://make.fun/bounty/best-fishing-game-20261213-1200)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![no network](https://img.shields.io/badge/network-none-lightgrey)](#play)
 
