@@ -16,13 +16,14 @@ Serve `game/` with any static server and open `index.html` in desktop
 Chrome. No network requests: every asset is drawn or synthesized in code.
 
 - **Mouse** aims, **hold click / Space** charges the cast, release to fly
-- Watch the bobber: nibbles dip it, the real bite flashes **!** — strike fast
+- Watch the bobber: nibbles dip it, the real bite flashes **BITE — STRIKE!** — strike in the first third for a **PERFECT +15%** bonus
 - **Hold** to reel, **release** to give line; keep tension in the green
 - **1 / 2 / 3** or **← →**: Old Dock, Reed Beds, Deep Channel
+- **↑ / ↓**: fishing depth — surface, midwater, deep; species live at depths, and wind (HUD) drifts your cast
 - **T** changes the hour (dawn, midday, dusk, night) — fish change with light
 - **L** catch log with the day's worth, **B** tackle shop, **M** mute
 
-Coins from catches buy rods that cast farther and forgive tension, lures
+Chase the **500-coin day goal**, beat your **personal best** per species, and read the fish: it runs, head-shakes, jumps and tires — green-zone reeling drains its stamina. Coins from catches buy rods that cast farther and forgive tension, lures
 that draw faster bites, and bait that tempts the Golden Arowana.
 
 ## Structure

@@ -100,11 +100,13 @@ export function drawRod(ctx, aimAngle, bend, rodTier) {
   ctx.moveTo(handX - Math.cos(aimAngle) * 26, handY - Math.sin(aimAngle) * 26);
   ctx.quadraticCurveTo(midX, midY, tipX, tipY);
   ctx.stroke();
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(midX, midY);
-  ctx.quadraticCurveTo((midX + tipX) / 2, (midY + tipY) / 2 - bend * 14, tipX, tipY);
-  ctx.stroke();
+  // Guide rings along the rod.
+  ctx.fillStyle = '#d8dee6';
+  for (const u of [0.45, 0.7, 0.9]) {
+    const gx = (1-u)*(1-u)*handX + 2*(1-u)*u*midX + u*u*tipX;
+    const gy = (1-u)*(1-u)*handY + 2*(1-u)*u*midY + u*u*tipY;
+    ctx.beginPath(); ctx.arc(gx, gy, 3.2, 0, Math.PI*2); ctx.fill();
+  }
   // Reel spool.
   ctx.fillStyle = '#2c2c34';
   ctx.beginPath();

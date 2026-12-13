@@ -14,7 +14,8 @@ export function castRange(rodTier) {
 export function castTarget(state) {
   const { tipX } = rodTip(state.aimAngle, 0);
   const dist = 130 + state.power * castRange(state.gear.rod);
-  return { x: Math.min(1210, tipX + dist * Math.cos(state.aimAngle + 0.5)), y: WATER_Y + 26 + state.power * 120 };
+  const windDrift = (state.wind || 0) * 34 * state.power;
+  return { x: Math.max(470, Math.min(1210, tipX + dist * Math.cos(state.aimAngle + 0.5) + windDrift)), y: WATER_Y + 26 + state.power * 120 };
 }
 
 /** Dotted aim arc shown while charging the cast. */
@@ -37,6 +38,11 @@ export function drawAimArc(ctx, state) {
   ctx.beginPath();
   ctx.ellipse(target.x, target.y + 4, 26, 9, 0, 0, Math.PI * 2);
   ctx.stroke();
+  const depthName = ['SURFACE', 'MIDWATER', 'DEEP'][state.depth || 0];
+  ctx.fillStyle = 'rgba(10,22,34,0.78)';
+  roundRect(ctx, target.x - 62, target.y + 16, 124, 26, 8); ctx.fill();
+  ctx.fillStyle = '#ffe9b8'; ctx.font = 'bold 15px Georgia, serif'; ctx.textAlign = 'center';
+  ctx.fillText(depthName + ' · ↑↓', target.x, target.y + 34);
 }
 
 /** Power meter beside the angler while charging. */
@@ -159,11 +165,11 @@ export function drawBiteMarker(ctx, state, t) {
   ctx.strokeStyle = '#8a5a00';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.arc(x, y, 27, 0, Math.PI * 2);
+  ctx.arc(x, y, 34, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#7a2d12';
-  ctx.font = 'bold 40px Georgia, serif';
+  ctx.font = 'bold 50px Georgia, serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('!', x, y + 2);
@@ -173,6 +179,12 @@ export function drawBiteMarker(ctx, state, t) {
   ctx.strokeStyle = '#e4572e';
   ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.arc(x, y, 33, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2);
+  ctx.arc(x, y, 42, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2);
   ctx.stroke();
+  ctx.fillStyle = 'rgba(10,22,34,0.88)';
+  roundRect(ctx, x - 92, y - 92, 184, 36, 10); ctx.fill();
+  ctx.strokeStyle = '#ffd94d'; ctx.lineWidth = 2;
+  roundRect(ctx, x - 92, y - 92, 184, 36, 10); ctx.stroke();
+  ctx.fillStyle = '#ffd94d'; ctx.font = 'bold 22px Georgia, serif'; ctx.textAlign = 'center';
+  ctx.fillText('BITE — STRIKE!', x, y - 67);
 }

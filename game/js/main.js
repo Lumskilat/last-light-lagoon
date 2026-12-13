@@ -4,15 +4,15 @@
 
 import {
   TIMES, TIME_LABEL, WATER_Y, drawSky, drawHills, drawWater,
-  drawDock, drawReeds, drawDeepChannel,
+  drawDock, drawReeds, drawDeepChannel, drawForegroundReeds,
 } from './scene-water.js';
 import { drawAngler, drawRod, drawLine, drawBobber, rodTip } from './angler-rod.js';
-import { SPECIES, rollFish, drawFish } from './fish-species.js';
+import { SPECIES, DEPTH_LABEL, rollFish, drawFish } from './fish-species.js';
 import {
   drawAimArc, drawPowerMeter, launchCast, updateCast,
   updateWaiting, drawBiteMarker, roundRect,
 } from './cast-and-bite.js';
-import { startFight, updateFight, drawFightingFish, drawTensionMeter } from './reel-fight.js';
+import { startFight, updateFight, drawFightingFish, drawTensionMeter, fightMouth, drawFightNameplate } from './reel-fight.js';
 import { recordCatch, drawCatchCard, drawLogPanel } from './catch-log.js';
 import { GEAR_KEYS, rareBonus, buyGear, drawShopPanel } from './shop-gear.js';
 import { attachInput } from './input-controls.js';
@@ -55,6 +55,9 @@ const state = {
   log: [],
   lastCatch: null,
   gear: { rod: 0, lure: 0, bait: 0 },
+  depth: 1, // 0 surface, 1 midwater, 2 deep — species live at depths
+  wind: 1, // -2..2, drifts the cast; changes with spot and hour
+  dayGoal: 500,
   showLog: false,
   showShop: false,
   message: 'Hold click or Space to charge your cast — release to let it fly.',
@@ -69,7 +72,7 @@ for (let i = 0; i < 7; i++) {
     x: 520 + rng() * 700,
     y: WATER_Y + 70 + rng() * 190,
     vx: (rng() < 0.5 ? -1 : 1) * (14 + rng() * 22),
-    len: 60 + rng() * 80,
+    len: 42 + rng() * 52,
   });
 }
 
@@ -86,9 +89,11 @@ const actions = {
       state.power = 0;
       state.powerDir = 1;
     } else if (state.phase === 'waiting' && state.wait.biting) {
-      const fish = rollFish(state.spot, state.timeOfDay, rareBonus(state), rng);
+      const fish = rollFish(state.spot, state.timeOfDay, rareBonus(state), rng, state.depth);
+      fish.perfect = state.wait.biteWindow > 0.55; // struck in first third
       startFight(state, fish);
-      say('Hooked! Hold to reel — keep the needle in the green.');
+      say(fish.perfect ? 'PERFECT STRIKE! +15% value — hold to reel, stay in the green.'
+        : 'Hooked! Hold to reel — keep the needle in the green.');
     } else if (state.phase === 'caught') {
       state.phase = 'idle';
       say('Hold click or Space to charge your cast.');
@@ -101,6 +106,7 @@ const actions = {
     if (state.phase !== 'idle' && state.phase !== 'caught') return;
     const i = (SPOTS.indexOf(state.spot) + dir + SPOTS.length) % SPOTS.length;
     state.spot = SPOTS[i];
+    state.wind = Math.round(rng() * 4) - 2;
     say('Spot: ' + SPOT_LABEL[state.spot] + '. Different water, different fish.');
   },
   numberKey(n) {
@@ -110,6 +116,10 @@ const actions = {
       state.spot = SPOTS[n - 1];
       say('Spot: ' + SPOT_LABEL[state.spot] + '.');
     }
+  },
+  depth(dir) {
+    state.depth = Math.max(0, Math.min(2, state.depth + dir));
+    say('Fishing ' + DEPTH_LABEL[state.depth].toLowerCase() + ' — different species live at each depth (↑↓).');
   },
   toggleLog() {
     state.showLog = !state.showLog;
@@ -123,6 +133,7 @@ const actions = {
     const i = (TIMES.indexOf(state.timeOfDay) + 1) % TIMES.length;
     state.timeOfDay = TIMES[i];
     state.timeTimer = 0;
+    state.wind = Math.round(rng() * 4) - 2;
     say(TIME_LABEL[state.timeOfDay] + ' over the lagoon. The fish change with the light.');
   },
   toggleMute() {
@@ -153,11 +164,29 @@ function setupShot(name) {
     state.fight.y = WATER_Y - 58;
     state.fight.jumping = 1;
     state.fight.jumpT = 0.42;
-    state.fight.angle = -0.5;
+    state.fight.angle = -0.38;
+    state.splashes.push({ x: 905, y: WATER_Y + 40, t: 0.3, big: true });
     state.fight.tension = 0.63;
+    state.fight.stamina = 0.62;
+    state.fight.behavior = 'Jumping!';
+    state.depth = 2; state.wind = 1;
     state.fight.dist = 0.52;
     state.fight.vx = 120;
     say('Hooked! Hold to reel — keep the needle in the green.');
+  } else if (name === 'bite') {
+    state.timeOfDay = 'dawn';
+    state.spot = 'reeds';
+    state.depth = 0; state.wind = -1;
+    state.coins = 118; state.dayWorth = 146;
+    state.gear = { rod: 1, lure: 1, bait: 1 };
+    seedCatch('bluegill', 0.61, 9);
+    seedCatch('trout', 1.42, 37);
+    seedCatch('koi', 2.2, 97);
+    state.phase = 'waiting';
+    state.bobber = { x: 860, y: WATER_Y + 74 };
+    state.wait = { t: 3, biteAt: 3, nibbles: [], nibbleIdx: 3, dip: 1, biting: true, biteWindow: 0.62 };
+    state.splashes.push({ x: 860, y: WATER_Y + 78, t: 0.25, big: true });
+    say('BITE! Strike now — early strike = PERFECT +15%.');
   } else if (name === 'cast') {
     state.timeOfDay = 'dawn';
     state.spot = 'reeds';
@@ -179,6 +208,8 @@ function setupShot(name) {
     seedCatch('trout', 1.42, 37);
     seedCatch('koi', 3.12, 137);
     state.lastCatch = state.log[state.log.length - 1];
+    state.lastCatch.isPB = true;
+    state.depth = 0;
     state.phase = 'caught';
     state.showLog = true;
     say('A Painted Koi! The day is adding up.');
@@ -265,7 +296,7 @@ function drawHud() {
   const items = [
     '🪙 ' + state.coins + ' coins',
     '🐟 ' + state.log.length + ' caught',
-    'Day worth ' + state.dayWorth,
+    'Day ' + state.dayWorth + '/' + state.dayGoal + ' goal',
     '📍 ' + SPOT_LABEL[state.spot],
     '🕐 ' + TIME_LABEL[state.timeOfDay],
   ];
@@ -274,6 +305,16 @@ function drawHud() {
     ctx.fillText(item, x, 52);
     x += ctx.measureText(item).width + 34;
   }
+  // Goal progress + depth/wind chips under the HUD bar.
+  ctx.fillStyle = 'rgba(10,22,34,0.75)';
+  roundRect(ctx, 18, 80, 440, 30, 9); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  roundRect(ctx, 28, 101, 420, 5, 3); ctx.fill();
+  ctx.fillStyle = '#57c785';
+  roundRect(ctx, 28, 101, 420 * Math.min(1, state.dayWorth / state.dayGoal), 5, 3); ctx.fill();
+  ctx.fillStyle = '#ffe9b8'; ctx.font = 'bold 16px Georgia, serif';
+  const windTxt = state.wind === 0 ? 'calm' : (state.wind > 0 ? '→'.repeat(state.wind) : '←'.repeat(-state.wind));
+  ctx.fillText('🎯 Day goal ' + state.dayGoal + '   ·   Depth: ' + DEPTH_LABEL[state.depth] + ' ↑↓   ·   Wind ' + windTxt, 28, 99);
   // Bottom hint + message.
   ctx.fillStyle = 'rgba(10,22,34,0.72)';
   roundRect(ctx, 18, H - 52, W - 36, 40, 12);
@@ -284,7 +325,7 @@ function drawHud() {
   ctx.textAlign = 'right';
   ctx.font = '16px Georgia, serif';
   ctx.fillStyle = '#cfe8f5';
-  ctx.fillText('Mouse aim · hold/release cast & reel · 1-3 spot · L log · B shop · T time · M mute', W - 38, H - 25);
+  ctx.fillText('Mouse aim · hold/release cast & reel · 1-3 spot · ↑↓ depth · L log · B shop · T time · M mute', W - 38, H - 25);
   ctx.textAlign = 'left';
 }
 
@@ -294,7 +335,7 @@ function drawShadows() {
     ctx.save();
     ctx.translate(s.x, s.y + Math.sin(state.t * 1.4 + s.len) * 5);
     if (s.vx < 0) ctx.scale(-1, 1);
-    ctx.globalAlpha = 0.28;
+    ctx.globalAlpha = 0.16;
     ctx.fillStyle = '#0d2c40';
     ctx.beginPath();
     ctx.ellipse(0, 0, s.len / 2, s.len * 0.16, 0, 0, Math.PI * 2);
@@ -368,19 +409,16 @@ function draw() {
     if (state.wait.biting) drawBiteMarker(ctx, state, state.t);
   } else if (state.phase === 'fight') {
     drawFightingFish(ctx, state);
-    drawLine(ctx, tipX, tipY, state.fight.x, state.fight.y - 6, state.fight.tension);
+    const mouth = fightMouth(state);
+    drawLine(ctx, tipX, tipY, mouth.x, mouth.y, state.fight.tension);
+    drawFightNameplate(ctx, state);
     drawTensionMeter(ctx, state);
   } else if (state.phase === 'caught' && state.lastCatch) {
-    // The landed fish rests in the bucket by the angler.
-    ctx.save();
-    ctx.translate(118, 424);
-    ctx.rotate(-0.5);
-    drawFish(ctx, state.lastCatch.fish, 120, state.t);
-    ctx.restore();
     drawCatchCard(ctx, state);
   }
 
   drawParticles();
+  drawForegroundReeds(ctx, W, H, state.timeOfDay, state.t);
   drawHud();
   if (state.showLog) drawLogPanel(ctx, state);
   if (state.showShop) drawShopPanel(ctx, state);

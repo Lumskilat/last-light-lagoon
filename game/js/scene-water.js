@@ -71,6 +71,12 @@ export function drawSky(ctx, W, timeOfDay, t) {
     ctx.arc(sunX + 16, p.sunY - 8, 26, 0, Math.PI * 2);
     ctx.fill();
   }
+  // Distant birds crossing the light.
+  if (timeOfDay !== 'night') {
+    ctx.strokeStyle = 'rgba(30,35,55,0.65)'; ctx.lineWidth = 2.4; ctx.lineCap='round';
+    for (let i=0;i<6;i++){ const bx=((i*230+t*22)%(W+160))-80, by=118+(i%3)*34+Math.sin(t*2+i)*4, f=Math.sin(t*7+i*1.7)*5;
+      ctx.beginPath(); ctx.moveTo(bx-13,by-f); ctx.quadraticCurveTo(bx-4,by+3,bx,by); ctx.quadraticCurveTo(bx+4,by+3,bx+13,by-f); ctx.stroke(); }
+  }
   // Clouds, tinted by the hour.
   const cloudColour = {
     dawn: 'rgba(255,238,220,0.8)', noon: 'rgba(255,255,255,0.85)',
@@ -80,7 +86,7 @@ export function drawSky(ctx, W, timeOfDay, t) {
   for (let i = 0; i < 5; i++) {
     const cx = ((i * 330 + t * (6 + i * 2)) % (W + 260)) - 130;
     const cy = 96 + (i % 3) * 46;
-    cloud(ctx, cx, cy, 38 + (i % 3) * 13);
+    cloud(ctx, cx, cy, 26 + (i % 3) * 9);
   }
 }
 
@@ -246,16 +252,33 @@ export function drawReeds(ctx, W, timeOfDay, t, dense) {
 
 /** Dark deep-water patch marking the channel spot. */
 export function drawDeepChannel(ctx, t) {
-  ctx.fillStyle = 'rgba(6,26,44,0.42)';
+  ctx.fillStyle = 'rgba(6,26,44,0.30)';
   ctx.beginPath();
-  ctx.ellipse(880, 596, 330, 92, 0, 0, Math.PI * 2);
+  ctx.ellipse(880, 612, 300, 70, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = 'rgba(160,210,240,0.25)';
   ctx.lineWidth = 2;
   ctx.setLineDash([14, 18]);
   ctx.lineDashOffset = -t * 22;
   ctx.beginPath();
-  ctx.ellipse(880, 596, 330, 92, 0, 0, Math.PI * 2);
+  ctx.ellipse(880, 612, 300, 70, 0, 0, Math.PI * 2);
   ctx.stroke();
   ctx.setLineDash([]);
+}
+
+/** Tall foreground reeds framing the bottom corners (depth cue). */
+export function drawForegroundReeds(ctx, W, H, timeOfDay, t) {
+  const p = paletteFor(timeOfDay);
+  ctx.save(); ctx.globalAlpha = 0.9;
+  for (const baseX of [6, 34, W - 30, W - 4]) {
+    for (let i = 0; i < 6; i++) {
+      const x = baseX + (i - 2.5) * 9;
+      const h = 150 + ((i * 43) % 90);
+      const sway = Math.sin(t * 1.2 + x * 0.08) * 9;
+      ctx.strokeStyle = p.reed; ctx.lineWidth = 6; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x, H + 6);
+      ctx.quadraticCurveTo(x + sway * 0.3, H - h * 0.6, x + sway, H - h); ctx.stroke();
+    }
+  }
+  ctx.restore();
 }

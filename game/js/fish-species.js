@@ -3,44 +3,48 @@
 
 export const SPECIES = [
   {
-    id: 'bluegill', name: 'Bluegill', spots: ['dock', 'reeds'], times: ['dawn', 'noon', 'dusk'],
+    id: 'bluegill', depths: [0,1], name: 'Bluegill', spots: ['dock', 'reeds'], times: ['dawn', 'noon', 'dusk'],
     weightKg: [0.2, 0.9], valuePerKg: 14, fight: 0.35, rarity: 30,
     body: '#3e7cb1', belly: '#f2c14e', fin: '#2b5a82', pattern: 'bars',
   },
   {
-    id: 'trout', name: 'Rainbow Trout', spots: ['reeds', 'channel'], times: ['dawn', 'dusk'],
+    id: 'trout', depths: [0,1], name: 'Rainbow Trout', spots: ['reeds', 'channel'], times: ['dawn', 'dusk'],
     weightKg: [0.6, 2.4], valuePerKg: 26, fight: 0.6, rarity: 18,
     body: '#7fa8a0', belly: '#f6d8d8', fin: '#4d7a72', pattern: 'rainbow',
   },
   {
-    id: 'bass', name: 'Largemouth Bass', spots: ['dock', 'channel'], times: ['noon', 'dusk', 'night'],
+    id: 'bass', depths: [1,2], name: 'Largemouth Bass', spots: ['dock', 'channel'], times: ['noon', 'dusk', 'night'],
     weightKg: [0.8, 4.2], valuePerKg: 30, fight: 0.75, rarity: 15,
     body: '#5d7d3c', belly: '#e8e3c8', fin: '#40582a', pattern: 'stripe',
   },
   {
-    id: 'koi', name: 'Painted Koi', spots: ['dock', 'reeds'], times: ['noon', 'dawn'],
+    id: 'koi', depths: [0,1], name: 'Painted Koi', spots: ['dock', 'reeds'], times: ['noon', 'dawn'],
     weightKg: [1.0, 5.0], valuePerKg: 44, fight: 0.55, rarity: 8,
     body: '#f4ead8', belly: '#ffffff', fin: '#e8d9bd', pattern: 'koi',
   },
   {
-    id: 'catfish', name: 'Channel Catfish', spots: ['channel'], times: ['dusk', 'night'],
+    id: 'catfish', depths: [2], name: 'Channel Catfish', spots: ['channel'], times: ['dusk', 'night'],
     weightKg: [1.5, 8.5], valuePerKg: 34, fight: 0.9, rarity: 9,
     body: '#5a6672', belly: '#cfd6da', fin: '#3f4852', pattern: 'whiskers',
   },
   {
-    id: 'arowana', name: 'Golden Arowana', spots: ['channel', 'reeds'], times: ['night', 'dawn'],
+    id: 'arowana', depths: [0,2], name: 'Golden Arowana', spots: ['channel', 'reeds'], times: ['night', 'dawn'],
     weightKg: [0.9, 3.6], valuePerKg: 120, fight: 1.0, rarity: 2.5,
     body: '#d9a441', belly: '#f7dd8f', fin: '#b57f26', pattern: 'scales',
   },
 ];
 
 /** Pick the species that takes the bait at this spot and hour. */
-export function pickSpecies(spot, timeOfDay, rareBonus, rng) {
+export const DEPTH_LABEL = ['Surface', 'Midwater', 'Deep'];
+
+/** Pick species; chosen depth strongly favours fish that live there. */
+export function pickSpecies(spot, timeOfDay, rareBonus, rng, depth = 1) {
   const pool = SPECIES.filter((s) => s.spots.includes(spot) && s.times.includes(timeOfDay));
   const list = pool.length ? pool : SPECIES;
   let total = 0;
   const weights = list.map((s) => {
-    const w = s.rarity * (s.valuePerKg > 60 ? 1 + rareBonus : 1);
+    const depthFit = s.depths && s.depths.includes(depth) ? 2.6 : 0.35;
+    const w = s.rarity * depthFit * (s.valuePerKg > 60 ? 1 + rareBonus : 1);
     total += w;
     return w;
   });
@@ -53,8 +57,8 @@ export function pickSpecies(spot, timeOfDay, rareBonus, rng) {
 }
 
 /** Roll one fish: species, weight, coin value, and fight strength. */
-export function rollFish(spot, timeOfDay, rareBonus, rng) {
-  const species = pickSpecies(spot, timeOfDay, rareBonus, rng);
+export function rollFish(spot, timeOfDay, rareBonus, rng, depth = 1) {
+  const species = pickSpecies(spot, timeOfDay, rareBonus, rng, depth);
   const [lo, hi] = species.weightKg;
   const weight = lo + Math.pow(rng(), 1.6) * (hi - lo);
   const value = Math.max(3, Math.round(weight * species.valuePerKg));
@@ -64,7 +68,7 @@ export function rollFish(spot, timeOfDay, rareBonus, rng) {
 /** Draw one fish centred at (0,0), facing +x, `len` pixels nose to tail. */
 export function drawFish(ctx, fish, len, t) {
   const s = fish.species;
-  const h = len * 0.34;
+  const h = len * 0.30;
   const wag = Math.sin(t * 9) * len * 0.05;
   ctx.save();
   // Tail fin, wagging.
@@ -87,6 +91,7 @@ export function drawFish(ctx, fish, len, t) {
   ctx.quadraticCurveTo(len * 0.52, h * 0.1, len * 0.26, h * 0.36);
   ctx.quadraticCurveTo(-len * 0.12, h * 0.6, -len * 0.42, 0);
   ctx.fill();
+  ctx.strokeStyle = 'rgba(8,20,30,0.35)'; ctx.lineWidth = Math.max(2, len*0.014); ctx.stroke();
   drawPattern(ctx, s, len, h);
   // Dorsal + pectoral fins.
   ctx.fillStyle = s.fin;

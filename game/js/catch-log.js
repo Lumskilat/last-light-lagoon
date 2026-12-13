@@ -6,7 +6,11 @@ import { roundRect } from './cast-and-bite.js';
 
 /** Add a landed fish to the day log and the coin purse. */
 export function recordCatch(state, fish) {
+  if (fish.perfect) fish.value = Math.round(fish.value * 1.15);
+  const prevBest = Math.max(0, ...state.log.filter((e) => e.name === fish.species.name).map((e) => e.weight));
   const entry = {
+    perfect: !!fish.perfect,
+    isPB: fish.weight > prevBest,
     name: fish.species.name,
     weight: fish.weight,
     value: fish.value,
@@ -39,7 +43,7 @@ export function drawCatchCard(ctx, state) {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffd94d';
   ctx.font = 'bold 21px Georgia, serif';
-  ctx.fillText('★ CAUGHT ★', cx, y + 38);
+  ctx.fillText(entry.isPB ? '★ CAUGHT — NEW PERSONAL BEST! ★' : entry.perfect ? '★ PERFECT STRIKE +15% ★' : '★ CAUGHT ★', cx, y + 38);
   ctx.save();
   ctx.translate(cx, y + 118);
   drawFish(ctx, entry.fish, 250, state.t);
@@ -90,7 +94,7 @@ export function drawLogPanel(ctx, state) {
     ctx.restore();
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 18px Georgia, serif';
-    ctx.fillText(entry.name, x + 96, ry);
+    ctx.fillText(entry.name + (entry.isPB ? ' ★PB' : ''), x + 96, ry);
     ctx.font = '17px Georgia, serif';
     ctx.fillStyle = '#cfe8f5';
     ctx.fillText(entry.weight.toFixed(2) + ' kg', x + 268, ry);
@@ -106,5 +110,5 @@ export function drawLogPanel(ctx, state) {
   ctx.stroke();
   ctx.fillStyle = '#ffe9b8';
   ctx.font = 'bold 20px Georgia, serif';
-  ctx.fillText('Day total: ' + state.log.length + ' fish · ' + state.dayWorth + ' coins', x + 22, y + h - 18);
+  ctx.fillText('Day total: ' + state.log.length + ' fish · ' + state.dayWorth + ' / 500 goal', x + 22, y + h - 18);
 }

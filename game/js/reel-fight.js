@@ -23,7 +23,8 @@ export function startFight(state, fish) {
     jumpT: 0,
     angle: 0,
     reelClickT: 0,
-    stamina: 1,
+    stamina: fish.perfect ? 0.78 : 1,
+    behavior: 'Running',
   };
   sfx.hookSnap();
   state.splashes.push({ x: state.bobber.x, y: state.bobber.y + 4, t: 0, big: true });
@@ -52,7 +53,8 @@ export function updateFight(state, dt, reeling) {
       state.splashes.push({ x: f.x, y: WATER_Y + 34, t: 0, big: fish.weight > 2 });
     }
   }
-  const surge = f.runDir > 0 ? fish.fight : fish.fight * 0.35;
+  f.behavior = f.jumping > 0 ? 'Jumping!' : f.stamina < 0.45 ? 'Tiring' : f.runDir > 0 ? 'Running' : 'Head-shaking';
+  const surge = (f.runDir > 0 ? fish.fight : fish.fight * 0.35) * (0.55 + f.stamina * 0.6);
   if (reeling) {
     f.tension += dt * (0.55 + surge * 0.75);
     f.dist -= dt * 0.16 * (1.15 - fish.fight * 0.4);
@@ -67,7 +69,7 @@ export function updateFight(state, dt, reeling) {
   }
   f.tension += dt * surge * 0.22;
   f.tension = Math.max(0, Math.min(1.12, f.tension));
-  f.stamina = Math.max(0.25, f.stamina - dt * 0.045);
+  f.stamina = Math.max(0.18, f.stamina - dt * (reeling && f.tension > 0.3 && f.tension < 0.85 ? 0.085 : 0.035));
 
   // Fish position follows distance, darting side to side.
   const targetX = 470 + f.dist * 720;
@@ -105,7 +107,7 @@ export function updateFight(state, dt, reeling) {
 /** The hooked fish, half out of the water, spray around it. */
 export function drawFightingFish(ctx, state) {
   const f = state.fight;
-  const len = 120 + f.fish.weight * 26;
+  const len = 105 + f.fish.weight * 22;
   ctx.save();
   ctx.translate(f.x, f.y);
   ctx.rotate(f.angle);
@@ -128,15 +130,15 @@ export function drawTensionMeter(ctx, state) {
   const f = state.fight;
   const [lo, hi] = tensionZone(state.gear.rod);
   const x = 390;
-  const y = 636;
+  const y = 586;
   const w = 500;
   ctx.fillStyle = 'rgba(10,22,34,0.78)';
-  roundRect(ctx, x - 18, y - 44, w + 36, 104, 14);
+  roundRect(ctx, x - 18, y - 44, w + 36, 122, 14);
   ctx.fill();
   ctx.fillStyle = '#ffe9b8';
   ctx.font = 'bold 19px Georgia, serif';
   ctx.textAlign = 'left';
-  ctx.fillText('LINE TENSION — hold to reel, release to give line', x, y - 16);
+  ctx.fillText('LINE TENSION — hold to reel, release to give line', x, y - 24);
   // Track with zones.
   ctx.fillStyle = '#7d2d22';
   roundRect(ctx, x, y, w, 22, 10);
@@ -168,4 +170,39 @@ export function drawTensionMeter(ctx, state) {
   ctx.fillStyle = '#cfe8f5';
   ctx.font = '14px Georgia, serif';
   ctx.fillText('to the dock', x + w - 76, y + 56);
+  // Fish stamina: green-zone reeling wears it down.
+  ctx.fillStyle = '#cfe8f5'; ctx.font = 'bold 14px Georgia, serif';
+  ctx.fillText('FISH STAMINA', x, y + 72);
+  ctx.fillStyle = 'rgba(255,255,255,0.2)';
+  roundRect(ctx, x + 118, y + 60, w - 118, 10, 5); ctx.fill();
+  ctx.fillStyle = f.stamina > 0.5 ? '#e4572e' : '#ffd94d';
+  roundRect(ctx, x + 118, y + 60, (w - 118) * f.stamina, 10, 5); ctx.fill();
+}
+
+/** World position of the hooked fish's mouth, where the line ties. */
+export function fightMouth(state) {
+  const f = state.fight;
+  const len = 105 + f.fish.weight * 22;
+  const dir = f.vx < -30 ? -1 : 1;
+  const mx = dir * len * 0.48;
+  const my = len * 0.30 * 0.05;
+  const cos = Math.cos(f.angle), sin = Math.sin(f.angle);
+  return { x: f.x + mx * cos - my * sin, y: f.y + mx * sin + my * cos };
+}
+
+/** Nameplate over the fish: species, estimated weight, what it is doing. */
+export function drawFightNameplate(ctx, state) {
+  const f = state.fight;
+  const label = f.fish.species.name + '  ·  ~' + f.fish.weight.toFixed(1) + ' kg  ·  ' + f.behavior;
+  ctx.font = 'bold 21px Georgia, serif';
+  const w = ctx.measureText(label).width + 36;
+  const x = Math.max(430, Math.min(1280 - w - 16, f.x - w / 2));
+  const y = Math.max(92, f.y - 118);
+  ctx.fillStyle = 'rgba(10,22,34,0.88)';
+  roundRect(ctx, x, y, w, 40, 11); ctx.fill();
+  ctx.strokeStyle = f.behavior === 'Jumping!' ? '#ffd94d' : 'rgba(255,217,77,0.55)';
+  ctx.lineWidth = 2; roundRect(ctx, x, y, w, 40, 11); ctx.stroke();
+  ctx.fillStyle = '#ffe9b8'; ctx.textAlign = 'center';
+  ctx.fillText(label, x + w / 2, y + 27);
+  ctx.textAlign = 'left';
 }

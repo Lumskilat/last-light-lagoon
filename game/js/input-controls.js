@@ -49,6 +49,10 @@ export function attachInput(canvas, state, actions) {
         state.holding = true;
         actions.press();
       }
+    } else if (key === 'arrowup' || key === 'w') {
+      event.preventDefault(); actions.depth(-1);
+    } else if (key === 'arrowdown' || key === 's') {
+      event.preventDefault(); actions.depth(1);
     } else if (key === 'arrowleft' || key === 'a') {
       actions.spot(-1);
     } else if (key === 'arrowright' || key === 'd') {
