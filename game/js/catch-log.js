@@ -3,20 +3,36 @@
 
 import { drawFish } from './fish-species.js';
 import { roundRect } from './cast-and-bite.js';
+import { trophyFor, albumIds, drawAlbumStrip, drawTrophySparkles } from './trophy-album.js';
 
 /** Add a landed fish to the day log and the coin purse. */
 export function recordCatch(state, fish) {
   // Stacked bonuses reward reading the water: perfect strike, hotspot
   // landing, and a clean-landing streak (reset by a snap or escape).
+  const trophy = trophyFor(fish);
+  const newSpecies = !albumIds(state).has(fish.species.id);
   let bonus = 1;
   if (fish.perfect) bonus += 0.15;
   if (fish.hotspot) bonus += 0.25;
+  if (trophy) bonus += trophy.bonus;
   bonus += Math.min(state.streak || 0, 4) * 0.05;
   fish.value = Math.round(fish.value * bonus);
+  // Album rewards: first of a species +40, completing all eight +300.
+  let albumBonus = newSpecies ? 40 : 0;
+  const albumCount = albumIds(state).size + (newSpecies ? 1 : 0);
+  if (albumCount >= 8 && !state.albumCompletePaid) {
+    albumBonus += 300;
+    state.albumCompletePaid = true;
+  }
+  fish.value += albumBonus;
   const prevBest = Math.max(0, ...state.log.filter((e) => e.name === fish.species.name).map((e) => e.weight));
   const entry = {
     perfect: !!fish.perfect,
     hotspot: !!fish.hotspot,
+    trophy,
+    newSpecies,
+    albumBonus,
+    albumCount,
     streak: state.streak || 0,
     isPB: fish.weight > prevBest,
     name: fish.species.name,
@@ -52,33 +68,47 @@ export function drawCatchCard(ctx, state) {
   ctx.fillStyle = '#ffd94d';
   ctx.font = 'bold 21px Georgia, serif';
   ctx.fillText(entry.isPB ? '★ CAUGHT — NEW PERSONAL BEST! ★' : entry.perfect ? '★ PERFECT STRIKE +15% ★' : '★ CAUGHT ★', cx, y + 38);
+  const trophy = entry.trophy !== undefined ? entry.trophy : trophyFor(entry.fish);
+  if (trophy) drawTrophySparkles(ctx, cx, y + 118, 250, state.t, trophy.colour);
   ctx.save();
   ctx.translate(cx, y + 118);
   drawFish(ctx, entry.fish, 250, state.t);
   ctx.restore();
+  if (trophy) {
+    ctx.font = 'bold 16px Georgia, serif';
+    const tw = ctx.measureText(trophy.label + ' +' + Math.round(trophy.bonus * 100) + '%').width + 30;
+    ctx.fillStyle = 'rgba(10,22,34,0.9)';
+    roundRect(ctx, cx - tw / 2, y + 152, tw, 28, 14); ctx.fill();
+    ctx.strokeStyle = trophy.colour; ctx.lineWidth = 2;
+    roundRect(ctx, cx - tw / 2, y + 152, tw, 28, 14); ctx.stroke();
+    ctx.fillStyle = trophy.colour;
+    ctx.fillText(trophy.label + ' +' + Math.round(trophy.bonus * 100) + '%', cx, y + 172);
+  }
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 34px Georgia, serif';
-  ctx.fillText(entry.name, cx, y + 196);
+  ctx.fillText(entry.name, cx, y + 212);
   ctx.font = '22px Georgia, serif';
   ctx.fillStyle = '#cfe8f5';
-  ctx.fillText(entry.weight.toFixed(2) + ' kg   ·   +' + entry.value + ' coins', cx, y + 230);
+  ctx.fillText(entry.weight.toFixed(2) + ' kg   ·   +' + entry.value + ' coins', cx, y + 242);
   ctx.font = '18px Georgia, serif';
   ctx.fillStyle = '#ffe9b8';
-  ctx.fillText('Day so far: ' + state.log.length + ' fish · ' + state.dayWorth + ' coins', cx, y + 262);
+  ctx.fillText('Day so far: ' + state.log.length + ' fish · ' + state.dayWorth + ' coins'
+    + '  ·  📖 Album ' + (entry.albumCount || albumIds(state).size) + '/8', cx, y + 270);
   ctx.font = '15px Georgia, serif';
   ctx.fillStyle = 'rgba(255,255,255,0.75)';
   const bonuses = [
-    entry.perfect ? 'PERFECT +15%' : null,
-    entry.hotspot ? 'HOTSPOT +25%' : null,
-    entry.streak ? 'STREAK +' + (Math.min(entry.streak, 4) * 5) + '%' : null,
+    entry.perfect ? 'PERFECT+15%' : null,
+    entry.hotspot ? 'HOTSPOT+25%' : null,
+    entry.streak ? 'STREAK+' + (Math.min(entry.streak, 4) * 5) + '%' : null,
+    entry.newSpecies ? 'NEW SPECIES+40' : null,
   ].filter(Boolean).join('  ·  ');
   if (bonuses) {
-    ctx.font = 'bold 16px Georgia, serif'; ctx.fillStyle = '#57c785';
-    ctx.fillText('★ ' + bonuses + ' ★', cx, y + 286);
+    ctx.font = 'bold 15px Georgia, serif'; ctx.fillStyle = '#57c785';
+    ctx.fillText('★ ' + bonuses + ' ★', cx, y + 294);
   }
   if (entry.contractsDone && entry.contractsDone.length) {
     ctx.font = 'bold 17px Georgia, serif'; ctx.fillStyle = '#ffd94d';
-    ctx.fillText('📜 CONTRACT: ' + entry.contractsDone.join(' · '), cx, y + 310);
+    ctx.fillText('📜 CONTRACT: ' + entry.contractsDone.join(' · '), cx, y + 318);
   }
   ctx.font = '15px Georgia, serif';
   ctx.fillStyle = 'rgba(255,255,255,0.75)';
@@ -91,7 +121,7 @@ export function drawLogPanel(ctx, state) {
   const x = 1280 - w - 26;
   const y = 86;
   const rows = Math.min(9, state.log.length);
-  const h = 128 + rows * 34 + 96;
+  const h = 128 + rows * 34 + 96 + 88;
   ctx.fillStyle = 'rgba(12,26,40,0.92)';
   roundRect(ctx, x, y, w, h, 16);
   ctx.fill();
@@ -128,12 +158,13 @@ export function drawLogPanel(ctx, state) {
   });
   ctx.strokeStyle = 'rgba(255,255,255,0.25)';
   ctx.beginPath();
-  ctx.moveTo(x + 22, y + h - 140);
-  ctx.lineTo(x + w - 22, y + h - 140);
+  ctx.moveTo(x + 22, y + h - 228);
+  ctx.lineTo(x + w - 22, y + h - 228);
   ctx.stroke();
   ctx.fillStyle = '#ffe9b8';
   ctx.font = 'bold 20px Georgia, serif';
-  ctx.fillText('Day total: ' + state.log.length + ' fish · ' + state.dayWorth + ' / 500 goal', x + 22, y + h - 116);
+  ctx.fillText('Day total: ' + state.log.length + ' fish · ' + state.dayWorth + ' / 500 goal', x + 22, y + h - 204);
+  drawAlbumStrip(ctx, state, x + 22, y + h - 178, w - 44);
   // Daily contracts under the log.
   ctx.fillStyle = '#ffd94d'; ctx.font = 'bold 19px Georgia, serif';
   ctx.fillText('📜 Daily Contracts', x + 22, y + h - 84);

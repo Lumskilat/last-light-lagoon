@@ -18,6 +18,7 @@ import { recordCatch, drawCatchCard, drawLogPanel } from './catch-log.js';
 import { GEAR_KEYS, rareBonus, buyGear, drawShopPanel } from './shop-gear.js';
 import { attachInput } from './input-controls.js';
 import * as sfx from './sound-synth.js';
+import { albumText } from './trophy-album.js';
 
 const W = 1280;
 const H = 720;
@@ -62,6 +63,7 @@ const state = {
   contracts: freshContracts(),
   streak: 0, // clean landings in a row; each adds +5% (max +20%)
   hotspotHit: false,
+  albumCompletePaid: false,
   showLog: false,
   showShop: false,
   message: 'Hold click or Space to charge your cast — release to let it fly.',
@@ -164,7 +166,7 @@ function setupShot(name) {
     const fish = rollFish('channel', 'dusk', 2, () => 0.93);
     fish.species = fish.species.id === 'arowana' ? fish.species : fish.species;
     state.bobber = { x: 905, y: WATER_Y + 52 };
-    startFight(state, forceSpecies('catfish', 5.6, 190));
+    startFight(state, forceSpecies('catfish', 6.8, 231));
     state.fight.x = 905;
     state.fight.y = WATER_Y - 58;
     state.fight.jumping = 1;
@@ -210,21 +212,24 @@ function setupShot(name) {
   } else if (name === 'catch') {
     state.timeOfDay = 'noon';
     state.spot = 'dock';
-    state.coins = 379;
-    state.dayWorth = 415;
+    state.coins = 416;
+    state.dayWorth = 452;
     state.streak = 3;
     state.contracts[0].done = true;
     state.contracts[1].done = true;
     seedCatch('pike', 1.84, 66);
     seedCatch('bass', 2.84, 85);
     seedCatch('trout', 1.42, 37);
-    seedCatch('koi', 3.12, 137);
+    seedCatch('koi', 4.06, 174);
     state.lastCatch = state.log[state.log.length - 1];
     state.lastCatch.isPB = true;
     state.lastCatch.perfect = true;
     state.lastCatch.hotspot = true;
     state.lastCatch.streak = 2;
     state.lastCatch.contractsDone = ['Land a fish over 3 kg +90'];
+    state.lastCatch.newSpecies = true;
+    state.lastCatch.albumCount = 4;
+    state.lastCatch.albumBonus = 40;
     state.depth = 0;
     state.phase = 'caught';
     state.showLog = true;
@@ -288,7 +293,9 @@ function update(dt) {
       state.phase = 'caught';
       sfx.catchChime(entry.value >= 120);
       sfx.fishSplash(true);
-      say('Landed a ' + entry.name + ', ' + entry.weight.toFixed(2) + ' kg!');
+      say((entry.trophy ? entry.trophy.label + '! ' : 'Landed a ')
+        + entry.name + ', ' + entry.weight.toFixed(2) + ' kg!'
+        + (entry.newSpecies ? ' New species for the album +40!' : ''));
     } else if (result === 'snapped') {
       state.streak = 0;
       state.phase = 'idle';
@@ -348,15 +355,18 @@ function drawHud() {
     ctx.fillText(forecast, W - 18 - fw + 14, 100);
   }
   const contract = nextContract(state);
-  const contractTxt = contract
+  const contractTxt = (contract
     ? '📜 Contract: ' + contract.label + '  +' + contract.reward
-      + (state.streak ? '   ·   🔥 streak x' + state.streak : '')
-    : '📜 All contracts done!  +' + '240' + (state.streak ? '   ·   🔥 streak x' + state.streak : '');
+    : '📜 All contracts done!  +240')
+    + (state.streak ? '   ·   🔥 streak x' + state.streak : '')
+    + '   ·   📖 Album ' + albumText(state);
   const cw = ctx.measureText(contractTxt).width + 28;
+  if (!state.showShop) {
   ctx.fillStyle = 'rgba(10,22,34,0.75)';
   roundRect(ctx, 18, 116, cw, 30, 9); ctx.fill();
   ctx.fillStyle = '#ffe9b8';
   ctx.fillText(contractTxt, 32, 136);
+  }
   // Bottom hint + message.
   ctx.fillStyle = 'rgba(10,22,34,0.72)';
   roundRect(ctx, 18, H - 52, W - 36, 40, 12);

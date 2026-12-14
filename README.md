@@ -26,6 +26,12 @@ Chrome. No network requests: every asset is drawn or synthesized in code.
 Chase the **500-coin day goal**, beat your **personal best** per species, and read the fish: it runs, head-shakes, jumps and tires — green-zone reeling drains its stamina. Coins from catches buy rods that cast farther and forgive tension, lures
 that draw faster bites, and bait that tempts the Golden Arowana.
 
+Heavy fish for their species earn a **trophy class** — Bronze +5%,
+Silver +15%, Gold +30% — shown on the fight nameplate and catch card,
+and every first-of-a-species fills the **Lagoon Album** (+40 coins;
+all 8 species +300), tracked in the HUD and catch log with the missing
+species as silhouettes. Fireflies drift over the water at dusk.
+
 Land the bobber in the pulsing gold **hotspot ring** (it drifts with spot
 and hour) for **+25%** value, a faster bite and rarer fish; stack it with
 a **PERFECT strike +15%** and a clean-landing **streak** (+5% each, reset
@@ -40,7 +46,8 @@ a 3 kg+ fish, a perfect strike) pay bonus coins shown in the catch log.
 dock, reeds), `angler-rod.js`, `fish-species.js`, `cast-and-bite.js`,
 `reel-fight.js`, `catch-log.js`, `shop-gear.js`, `sound-synth.js`,
 `input-controls.js`, `contracts-hotspots.js` (hotspot ring, daily
-contracts, forecast), wired together by `main.js`.
+contracts, forecast), `trophy-album.js` (trophy classes, species
+album), wired together by `main.js`.
 
 `main.ts` hands the entry in: it copies `game/` and `screenshots/` to
 `/output` and writes `dossier.json` with the vendored make.fun library.

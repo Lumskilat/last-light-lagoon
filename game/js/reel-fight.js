@@ -5,6 +5,7 @@ import { WATER_Y } from './scene-water.js';
 import { drawFish } from './fish-species.js';
 import { roundRect } from './cast-and-bite.js';
 import * as sfx from './sound-synth.js';
+import { trophyFor, drawTrophySparkles } from './trophy-album.js';
 
 /** Hook the fish that bit and start the fight at the bobber. */
 export function startFight(state, fish) {
@@ -108,6 +109,8 @@ export function updateFight(state, dt, reeling) {
 export function drawFightingFish(ctx, state) {
   const f = state.fight;
   const len = 105 + f.fish.weight * 22;
+  const trophy = trophyFor(f.fish);
+  if (trophy && f.jumping > 0) drawTrophySparkles(ctx, f.x, f.y, len, state.t, trophy.colour);
   ctx.save();
   ctx.translate(f.x, f.y);
   ctx.rotate(f.angle);
@@ -193,14 +196,17 @@ export function fightMouth(state) {
 /** Nameplate over the fish: species, estimated weight, what it is doing. */
 export function drawFightNameplate(ctx, state) {
   const f = state.fight;
-  const label = f.fish.species.name + '  ·  ~' + f.fish.weight.toFixed(1) + ' kg  ·  ' + f.behavior;
+  const trophy = trophyFor(f.fish);
+  const label = (trophy ? trophy.label.split(' ')[0] + ' ' : '') + f.fish.species.name
+    + '  ·  ~' + f.fish.weight.toFixed(1) + ' kg  ·  ' + f.behavior
+    + (trophy ? '  ·  +' + Math.round(trophy.bonus * 100) + '%' : '');
   ctx.font = 'bold 21px Georgia, serif';
   const w = ctx.measureText(label).width + 36;
   const x = Math.max(430, Math.min(1280 - w - 16, f.x - w / 2));
   const y = Math.max(92, f.y - 118);
   ctx.fillStyle = 'rgba(10,22,34,0.88)';
   roundRect(ctx, x, y, w, 40, 11); ctx.fill();
-  ctx.strokeStyle = f.behavior === 'Jumping!' ? '#ffd94d' : 'rgba(255,217,77,0.55)';
+  ctx.strokeStyle = trophy ? trophy.colour : f.behavior === 'Jumping!' ? '#ffd94d' : 'rgba(255,217,77,0.55)';
   ctx.lineWidth = 2; roundRect(ctx, x, y, w, 40, 11); ctx.stroke();
   ctx.fillStyle = '#ffe9b8'; ctx.textAlign = 'center';
   ctx.fillText(label, x + w / 2, y + 27);

@@ -84,6 +84,11 @@ export function drawSky(ctx, W, timeOfDay, t) {
   }[timeOfDay];
   ctx.fillStyle = cloudColour;
   for (let i = 0; i < 5; i++) {
+    // Soft shaded underside so clouds read as volume, not ovals.
+    const sx = ((i * 330 + t * (6 + i * 2)) % (W + 260)) - 130;
+    ctx.save(); ctx.globalAlpha = 0.16; ctx.fillStyle = p.skyTop;
+    cloud(ctx, sx, 96 + (i % 3) * 46 + 9, 26 + (i % 3) * 9); ctx.restore();
+    ctx.fillStyle = cloudColour;
     const cx = ((i * 330 + t * (6 + i * 2)) % (W + 260)) - 130;
     const cy = 96 + (i % 3) * 46;
     cloud(ctx, cx, cy, 26 + (i % 3) * 9);
@@ -104,7 +109,7 @@ export function drawHills(ctx, W, timeOfDay) {
   ridge(ctx, W, 352, 46, p.hillFar, 0.9);
   ridge(ctx, W, 392, 34, p.hillNear, 2.3);
   ctx.fillStyle = p.hillNear;
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 16; i++) {
     const x = 30 + i * 50 + (i % 4) * 7;
     const y = 398 - Math.sin(x * 0.004 + 2.3) * 22;
     pine(ctx, x, y, 26 + (i % 5) * 6);
@@ -147,7 +152,7 @@ export function drawWater(ctx, W, H, timeOfDay, t) {
     const spread = 26 + i * 3.4;
     const x = sunX + Math.sin(i * 12.9898) * spread + Math.sin(t * 1.7 + i) * 7;
     const w = 14 + (i % 5) * 9;
-    ctx.fillStyle = p.glitter + (0.34 - i * 0.005) + ')';
+    ctx.fillStyle = p.glitter + (0.5 - i * 0.007) + ')';
     ctx.beginPath();
     ctx.ellipse(x, y, w, 2.1, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -163,6 +168,18 @@ export function drawWater(ctx, W, H, timeOfDay, t) {
     ctx.moveTo(x, y);
     ctx.quadraticCurveTo(x + w / 2, y - 3, x + w, y);
     ctx.stroke();
+  }
+  // Fireflies drifting over the water as light fades.
+  if (timeOfDay === 'dusk' || timeOfDay === 'night') {
+    for (let i = 0; i < 16; i++) {
+      const fx = 440 + ((i * 137 + Math.sin(t * 0.7 + i * 2.1) * 46 + t * 9) % 800);
+      const fy = WATER_Y - 72 + ((i * 53) % 92) + Math.sin(t * 1.6 + i * 1.7) * 12;
+      const glow = 0.35 + 0.65 * Math.max(0, Math.sin(t * 2.2 + i * 2.7));
+      ctx.fillStyle = 'rgba(255,226,130,' + (0.13 * glow) + ')';
+      ctx.beginPath(); ctx.arc(fx, fy, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,240,170,' + glow + ')';
+      ctx.beginPath(); ctx.arc(fx, fy, 2.1, 0, Math.PI * 2); ctx.fill();
+    }
   }
   // Bright surface line.
   ctx.fillStyle = 'rgba(255,255,255,0.35)';
