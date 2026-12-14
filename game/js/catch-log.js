@@ -6,10 +6,18 @@ import { roundRect } from './cast-and-bite.js';
 
 /** Add a landed fish to the day log and the coin purse. */
 export function recordCatch(state, fish) {
-  if (fish.perfect) fish.value = Math.round(fish.value * 1.15);
+  // Stacked bonuses reward reading the water: perfect strike, hotspot
+  // landing, and a clean-landing streak (reset by a snap or escape).
+  let bonus = 1;
+  if (fish.perfect) bonus += 0.15;
+  if (fish.hotspot) bonus += 0.25;
+  bonus += Math.min(state.streak || 0, 4) * 0.05;
+  fish.value = Math.round(fish.value * bonus);
   const prevBest = Math.max(0, ...state.log.filter((e) => e.name === fish.species.name).map((e) => e.weight));
   const entry = {
     perfect: !!fish.perfect,
+    hotspot: !!fish.hotspot,
+    streak: state.streak || 0,
     isPB: fish.weight > prevBest,
     name: fish.species.name,
     weight: fish.weight,
@@ -29,10 +37,10 @@ export function drawCatchCard(ctx, state) {
   const entry = state.lastCatch;
   if (!entry) return;
   const w = 470;
-  const h = 300;
+  const h = 348;
   const cx = state.showLog ? 452 : 640;
   const x = cx - w / 2;
-  const y = 150;
+  const y = 140;
   ctx.fillStyle = 'rgba(12,26,40,0.92)';
   roundRect(ctx, x, y, w, h, 18);
   ctx.fill();
@@ -59,7 +67,22 @@ export function drawCatchCard(ctx, state) {
   ctx.fillText('Day so far: ' + state.log.length + ' fish · ' + state.dayWorth + ' coins', cx, y + 262);
   ctx.font = '15px Georgia, serif';
   ctx.fillStyle = 'rgba(255,255,255,0.75)';
-  ctx.fillText('click or press Space to cast again', cx, y + 286);
+  const bonuses = [
+    entry.perfect ? 'PERFECT +15%' : null,
+    entry.hotspot ? 'HOTSPOT +25%' : null,
+    entry.streak ? 'STREAK +' + (Math.min(entry.streak, 4) * 5) + '%' : null,
+  ].filter(Boolean).join('  ·  ');
+  if (bonuses) {
+    ctx.font = 'bold 16px Georgia, serif'; ctx.fillStyle = '#57c785';
+    ctx.fillText('★ ' + bonuses + ' ★', cx, y + 286);
+  }
+  if (entry.contractsDone && entry.contractsDone.length) {
+    ctx.font = 'bold 17px Georgia, serif'; ctx.fillStyle = '#ffd94d';
+    ctx.fillText('📜 CONTRACT: ' + entry.contractsDone.join(' · '), cx, y + 310);
+  }
+  ctx.font = '15px Georgia, serif';
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  ctx.fillText('click or press Space to cast again', cx, y + 334);
 }
 
 /** Log panel (L): every catch today and what the day is worth. */
@@ -68,7 +91,7 @@ export function drawLogPanel(ctx, state) {
   const x = 1280 - w - 26;
   const y = 86;
   const rows = Math.min(9, state.log.length);
-  const h = 128 + rows * 34;
+  const h = 128 + rows * 34 + 96;
   ctx.fillStyle = 'rgba(12,26,40,0.92)';
   roundRect(ctx, x, y, w, h, 16);
   ctx.fill();
@@ -105,10 +128,21 @@ export function drawLogPanel(ctx, state) {
   });
   ctx.strokeStyle = 'rgba(255,255,255,0.25)';
   ctx.beginPath();
-  ctx.moveTo(x + 22, y + h - 48);
-  ctx.lineTo(x + w - 22, y + h - 48);
+  ctx.moveTo(x + 22, y + h - 140);
+  ctx.lineTo(x + w - 22, y + h - 140);
   ctx.stroke();
   ctx.fillStyle = '#ffe9b8';
   ctx.font = 'bold 20px Georgia, serif';
-  ctx.fillText('Day total: ' + state.log.length + ' fish · ' + state.dayWorth + ' / 500 goal', x + 22, y + h - 18);
+  ctx.fillText('Day total: ' + state.log.length + ' fish · ' + state.dayWorth + ' / 500 goal', x + 22, y + h - 116);
+  // Daily contracts under the log.
+  ctx.fillStyle = '#ffd94d'; ctx.font = 'bold 19px Georgia, serif';
+  ctx.fillText('📜 Daily Contracts', x + 22, y + h - 84);
+  (state.contracts || []).forEach((c, i) => {
+    ctx.font = '17px Georgia, serif';
+    ctx.fillStyle = c.done ? '#57c785' : '#cfe8f5';
+    ctx.fillText((c.done ? '✓ ' : '○ ') + c.label, x + 22, y + h - 58 + i * 24);
+    ctx.textAlign = 'right'; ctx.fillStyle = '#ffd94d';
+    ctx.fillText('+' + c.reward, x + w - 22, y + h - 58 + i * 24);
+    ctx.textAlign = 'left';
+  });
 }

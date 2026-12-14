@@ -28,6 +28,16 @@ export const SPECIES = [
     body: '#5a6672', belly: '#cfd6da', fin: '#3f4852', pattern: 'whiskers',
   },
   {
+    id: 'pike', depths: [1,2], name: 'Northern Pike', spots: ['reeds', 'channel'], times: ['dawn', 'noon', 'dusk'],
+    weightKg: [0.9, 6.0], valuePerKg: 36, fight: 0.85, rarity: 10,
+    body: '#4d6b35', belly: '#d8e2b8', fin: '#38502a', pattern: 'spots',
+  },
+  {
+    id: 'sturgeon', depths: [2], name: 'Starry Sturgeon', spots: ['channel'], times: ['night', 'dusk'],
+    weightKg: [2.5, 11.0], valuePerKg: 52, fight: 0.95, rarity: 4,
+    body: '#6b7a8a', belly: '#e6ecf0', fin: '#4c5a68', pattern: 'armor',
+  },
+  {
     id: 'arowana', depths: [0,2], name: 'Golden Arowana', spots: ['channel', 'reeds'], times: ['night', 'dawn'],
     weightKg: [0.9, 3.6], valuePerKg: 120, fight: 1.0, rarity: 2.5,
     body: '#d9a441', belly: '#f7dd8f', fin: '#b57f26', pattern: 'scales',
@@ -36,6 +46,14 @@ export const SPECIES = [
 
 /** Pick the species that takes the bait at this spot and hour. */
 export const DEPTH_LABEL = ['Surface', 'Midwater', 'Deep'];
+
+/** Species biting at this spot, hour and depth, likeliest first. */
+export function bitingNow(spot, timeOfDay, depth = 1) {
+  return SPECIES
+    .filter((s) => s.spots.includes(spot) && s.times.includes(timeOfDay))
+    .sort((a, b) => (b.rarity * (b.depths.includes(depth) ? 2.6 : 0.35))
+      - (a.rarity * (a.depths.includes(depth) ? 2.6 : 0.35)));
+}
 
 /** Pick species; chosen depth strongly favours fish that live there. */
 export function pickSpecies(spot, timeOfDay, rareBonus, rng, depth = 1) {
@@ -93,6 +111,29 @@ export function drawFish(ctx, fish, len, t) {
   ctx.fill();
   ctx.strokeStyle = 'rgba(8,20,30,0.35)'; ctx.lineWidth = Math.max(2, len*0.014); ctx.stroke();
   drawPattern(ctx, s, len, h);
+  // Wet sheen along the back and faint scale arcs on every species.
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(-len * 0.42, 0);
+  ctx.quadraticCurveTo(-len * 0.1, -h * 0.62, len * 0.28, -h * 0.34);
+  ctx.quadraticCurveTo(len * 0.52, -h * 0.08, len * 0.5, 0);
+  ctx.quadraticCurveTo(len * 0.52, h * 0.1, len * 0.26, h * 0.36);
+  ctx.quadraticCurveTo(-len * 0.12, h * 0.6, -len * 0.42, 0);
+  ctx.clip();
+  const sheen = ctx.createLinearGradient(0, -h * 0.6, 0, h * 0.15);
+  sheen.addColorStop(0, 'rgba(255,255,255,0.42)');
+  sheen.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(-len * 0.5, -h * 0.65, len, h * 0.8);
+  ctx.strokeStyle = 'rgba(10,25,35,0.16)';
+  ctx.lineWidth = Math.max(1.2, len * 0.008);
+  for (let row = 0; row < 3; row++) for (let col = 0; col < 6; col++) {
+    ctx.beginPath();
+    ctx.arc(-len * 0.32 + col * len * 0.13 + (row % 2) * len * 0.06,
+      -h * 0.28 + row * h * 0.26, len * 0.065, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+  }
+  ctx.restore();
   // Dorsal + pectoral fins.
   ctx.fillStyle = s.fin;
   ctx.beginPath();
@@ -179,6 +220,22 @@ function drawPattern(ctx, s, len, h) {
         ctx.arc(-len * 0.35 + col * len * 0.13 + (row % 2) * len * 0.06, -h * 0.32 + row * h * 0.2, len * 0.07, 0.15 * Math.PI, 0.85 * Math.PI);
         ctx.stroke();
       }
+    }
+  } else if (s.pattern === 'spots') {
+    ctx.fillStyle = 'rgba(232,240,190,0.75)';
+    for (let i = 0; i < 22; i++) {
+      const x = -len * 0.4 + (i * 41 % 85) / 85 * len * 0.88;
+      const y = -h * 0.42 + (i * 29 % 75) / 75 * h * 0.84;
+      ctx.beginPath(); ctx.ellipse(x, y, len * 0.028, len * 0.014, 0.3, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (s.pattern === 'armor') {
+    ctx.fillStyle = 'rgba(240,246,250,0.85)';
+    for (let i = 0; i < 7; i++) {
+      const x = -len * 0.36 + i * len * 0.13;
+      ctx.beginPath();
+      ctx.moveTo(x, -h * 0.30); ctx.lineTo(x + len * 0.045, -h * 0.16); ctx.lineTo(x - len * 0.045, -h * 0.16);
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.arc(x + len * 0.05, h * 0.08, len * 0.016, 0, Math.PI * 2); ctx.fill();
     }
   }
   ctx.restore();

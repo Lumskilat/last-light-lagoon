@@ -4,6 +4,7 @@
 import { WATER_Y } from './scene-water.js';
 import { rodTip } from './angler-rod.js';
 import * as sfx from './sound-synth.js';
+import { isHotspotHit } from './contracts-hotspots.js';
 
 /** Cast range in pixels for the owned rod tier. */
 export function castRange(rodTier) {
@@ -32,17 +33,18 @@ export function drawAimArc(ctx, state) {
     ctx.arc(x, y, 5 - u * 1.6, 0, Math.PI * 2);
     ctx.fill();
   }
-  // Landing ring on the water.
-  ctx.strokeStyle = 'rgba(255,217,77,0.9)';
+  // Landing ring on the water — green when it sits in the hotspot.
+  const inHotspot = isHotspotHit(state, target.x, target.y);
+  ctx.strokeStyle = inHotspot ? '#57c785' : 'rgba(255,217,77,0.9)';
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.ellipse(target.x, target.y + 4, 26, 9, 0, 0, Math.PI * 2);
   ctx.stroke();
-  const depthName = ['SURFACE', 'MIDWATER', 'DEEP'][state.depth || 0];
+  const depthName = inHotspot ? 'HOTSPOT +25%!' : ['SURFACE', 'MIDWATER', 'DEEP'][state.depth || 0] + ' · ↑↓';
   ctx.fillStyle = 'rgba(10,22,34,0.78)';
-  roundRect(ctx, target.x - 62, target.y + 16, 124, 26, 8); ctx.fill();
+  roundRect(ctx, target.x - 72, target.y + 16, 144, 26, 8); ctx.fill();
   ctx.fillStyle = '#ffe9b8'; ctx.font = 'bold 15px Georgia, serif'; ctx.textAlign = 'center';
-  ctx.fillText(depthName + ' · ↑↓', target.x, target.y + 34);
+  ctx.fillText(depthName, target.x, target.y + 34);
 }
 
 /** Power meter beside the angler while charging. */
@@ -102,6 +104,7 @@ export function updateCast(state, dt) {
   state.bobber.y = (1 - u) * (1 - u) * c.fromY + 2 * (1 - u) * u * c.peakY + u * u * c.toY;
   if (u >= 1) {
     state.bobber.y = c.toY;
+    state.hotspotHit = isHotspotHit(state, c.toX, c.toY);
     beginWaiting(state);
     sfx.bobberPlip();
     state.splashes.push({ x: c.toX, y: c.toY + 4, t: 0, big: false });
@@ -113,7 +116,7 @@ export function updateCast(state, dt) {
 /** After splashdown: schedule nibbles, then the real bite. */
 export function beginWaiting(state) {
   state.phase = 'waiting';
-  const lureSpeed = [1, 0.75, 0.55][state.gear.lure] || 1;
+  const lureSpeed = ([1, 0.75, 0.55][state.gear.lure] || 1) * (state.hotspotHit ? 0.55 : 1);
   state.wait = {
     t: 0,
     biteAt: (2.6 + state.rng() * 4.2) * lureSpeed,

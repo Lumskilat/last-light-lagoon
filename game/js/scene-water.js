@@ -215,6 +215,28 @@ export function drawDock(ctx, timeOfDay, t) {
   ctx.fillRect(lx - 11, ly - 16, 22, 30);
   ctx.fillStyle = '#ffd98a';
   ctx.fillRect(lx - 7, ly - 11, 14, 20);
+  // String lights sagging along the dock as light fades.
+  if (timeOfDay === 'dusk' || timeOfDay === 'night') {
+    ctx.strokeStyle = 'rgba(20,16,12,0.8)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(36, deckY - 64);
+    ctx.quadraticCurveTo(200, deckY - 30, 372, deckY - 88); ctx.stroke();
+    ctx.fillStyle = '#5d4329'; ctx.fillRect(32, deckY - 68, 7, 56);
+    for (let i = 0; i <= 10; i++) {
+      const u = i / 10;
+      const x = (1-u)*(1-u)*36 + 2*(1-u)*u*200 + u*u*372;
+      const y = (1-u)*(1-u)*(deckY-64) + 2*(1-u)*u*(deckY-30) + u*u*(deckY-88);
+      const tw = 0.75 + 0.25 * Math.sin(t * 4 + i * 1.9);
+      ctx.fillStyle = 'rgba(255,196,110,' + (0.35 * tw) + ')';
+      ctx.beginPath(); ctx.arc(x, y + 7, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = i % 3 === 0 ? '#ffd98a' : i % 3 === 1 ? '#ffb37a' : '#fff3c4';
+      ctx.beginPath(); ctx.arc(x, y + 7, 4.2, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  // Coiled rope and a spare bobber on the planks.
+  ctx.strokeStyle = '#a8895c'; ctx.lineWidth = 4;
+  for (const r of [13, 9, 5]) { ctx.beginPath(); ctx.ellipse(238, deckY - 14, r, r * 0.4, 0, 0, Math.PI * 2); ctx.stroke(); }
+  ctx.fillStyle = '#d93b2e'; ctx.beginPath(); ctx.arc(262, deckY - 16, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#f4f1e8'; ctx.beginPath(); ctx.arc(262, deckY - 13, 6, 0, Math.PI); ctx.fill();
   // Gentle reflection shimmer under the dock.
   ctx.fillStyle = 'rgba(0,0,0,0.14)';
   for (let i = 0; i < 7; i++) {
@@ -281,4 +303,82 @@ export function drawForegroundReeds(ctx, W, H, timeOfDay, t) {
     }
   }
   ctx.restore();
+}
+
+/** Lily pads with lotus flowers, underwater weeds and rocks. */
+export function drawLilyPads(ctx, timeOfDay, t, spot) {
+  const p = paletteFor(timeOfDay);
+  // Underwater weed strands and stones along the bottom.
+  ctx.strokeStyle = 'rgba(30,90,70,0.5)'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+  for (let i = 0; i < 16; i++) {
+    const x = 470 + i * 50 + (i % 3) * 14;
+    const h = 46 + (i % 4) * 18;
+    const sway = Math.sin(t * 1.1 + i * 1.7) * 9;
+    ctx.beginPath(); ctx.moveTo(x, 712);
+    ctx.quadraticCurveTo(x + sway * 0.4, 712 - h * 0.6, x + sway, 712 - h); ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(20,45,60,0.45)';
+  for (let i = 0; i < 9; i++) {
+    ctx.beginPath();
+    ctx.ellipse(500 + i * 92, 700 - (i % 3) * 7, 30 + (i % 4) * 8, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Lily pads cluster near the reeds and dock, bobbing gently.
+  const pads = spot === 'reeds'
+    ? [[520, 512, 34], [596, 548, 26], [660, 516, 30], [1080, 556, 36], [1160, 520, 27]]
+    : [[500, 560, 30], [574, 596, 24], [1120, 586, 34], [1196, 548, 26]];
+  for (const [x, y, r] of pads) {
+    const bobY = y + Math.sin(t * 1.6 + x * 0.05) * 2.5;
+    ctx.fillStyle = p.reed;
+    ctx.beginPath();
+    ctx.moveTo(x, bobY);
+    ctx.ellipse(x, bobY, r, r * 0.34, 0, 0.35, Math.PI * 2 - 0.35);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1.6;
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath(); ctx.moveTo(x, bobY);
+      ctx.lineTo(x + Math.cos(0.7 + i * 1.2) * r * 0.9, bobY + Math.sin(0.7 + i * 1.2) * r * 0.3);
+      ctx.stroke();
+    }
+  }
+  // Two lotus flowers.
+  for (const [x, y] of [[596, 540], [1120, 578]]) {
+    if (spot !== 'reeds' && x < 1000) continue;
+    const bobY = y + Math.sin(t * 1.6 + x * 0.05) * 2.5;
+    ctx.fillStyle = '#f2a7c3';
+    for (const a of [-0.7, -0.25, 0.25, 0.7]) {
+      ctx.beginPath();
+      ctx.ellipse(x + Math.sin(a) * 10, bobY - 7 + Math.abs(a) * 5, 7, 13, a, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#ffd94d';
+    ctx.beginPath(); ctx.arc(x, bobY - 8, 4.5, 0, Math.PI * 2); ctx.fill();
+  }
+  // Dragonflies skimming the surface in daylight.
+  if (timeOfDay === 'dawn' || timeOfDay === 'noon') {
+    for (let i = 0; i < 3; i++) {
+      const x = 620 + ((t * (36 + i * 13) + i * 260) % 560);
+      const y = 452 + Math.sin(t * 3 + i * 2.2) * 16 + i * 22;
+      const flap = Math.sin(t * 34 + i) * 0.5;
+      ctx.strokeStyle = 'rgba(240,250,255,0.85)'; ctx.lineWidth = 2;
+      for (const side of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(x, y);
+        ctx.lineTo(x + side * 13, y - 6 - flap * 5); ctx.stroke();
+      }
+      ctx.fillStyle = '#2e8f9e';
+      ctx.beginPath(); ctx.ellipse(x, y, 11, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  // Mist band hugging the far shore at dawn and dusk.
+  if (timeOfDay === 'dawn' || timeOfDay === 'dusk') {
+    for (let i = 0; i < 4; i++) {
+      const y = WATER_Y - 16 + i * 11;
+      const grad = ctx.createLinearGradient(0, y - 9, 0, y + 9);
+      grad.addColorStop(0, 'rgba(255,240,225,0)');
+      grad.addColorStop(0.5, 'rgba(255,240,225,' + (0.20 - i * 0.035) + ')');
+      grad.addColorStop(1, 'rgba(255,240,225,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, y - 9, 1280, 18);
+    }
+  }
 }

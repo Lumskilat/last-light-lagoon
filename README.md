@@ -26,12 +26,21 @@ Chrome. No network requests: every asset is drawn or synthesized in code.
 Chase the **500-coin day goal**, beat your **personal best** per species, and read the fish: it runs, head-shakes, jumps and tires — green-zone reeling drains its stamina. Coins from catches buy rods that cast farther and forgive tension, lures
 that draw faster bites, and bait that tempts the Golden Arowana.
 
+Land the bobber in the pulsing gold **hotspot ring** (it drifts with spot
+and hour) for **+25%** value, a faster bite and rarer fish; stack it with
+a **PERFECT strike +15%** and a clean-landing **streak** (+5% each, reset
+by a snap). The **biting-now forecast** shows which of the 8 species —
+Bluegill to Northern Pike, Starry Sturgeon and Golden Arowana — take the
+bait at your spot, hour and depth, and three **daily contracts** (a pike,
+a 3 kg+ fish, a perfect strike) pay bonus coins shown in the catch log.
+
 ## Structure
 
 `game/js/` splits one job per file: `scene-water.js` (sky, hills, water,
 dock, reeds), `angler-rod.js`, `fish-species.js`, `cast-and-bite.js`,
 `reel-fight.js`, `catch-log.js`, `shop-gear.js`, `sound-synth.js`,
-`input-controls.js`, wired together by `main.js`.
+`input-controls.js`, `contracts-hotspots.js` (hotspot ring, daily
+contracts, forecast), wired together by `main.js`.
 
 `main.ts` hands the entry in: it copies `game/` and `screenshots/` to
 `/output` and writes `dossier.json` with the vendored make.fun library.

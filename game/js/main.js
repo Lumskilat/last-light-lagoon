@@ -4,10 +4,11 @@
 
 import {
   TIMES, TIME_LABEL, WATER_Y, drawSky, drawHills, drawWater,
-  drawDock, drawReeds, drawDeepChannel, drawForegroundReeds,
+  drawDock, drawReeds, drawDeepChannel, drawForegroundReeds, drawLilyPads,
 } from './scene-water.js';
 import { drawAngler, drawRod, drawLine, drawBobber, rodTip } from './angler-rod.js';
-import { SPECIES, DEPTH_LABEL, rollFish, drawFish } from './fish-species.js';
+import { SPECIES, DEPTH_LABEL, rollFish, drawFish, bitingNow } from './fish-species.js';
+import { drawHotspot, freshContracts, checkContracts, nextContract } from './contracts-hotspots.js';
 import {
   drawAimArc, drawPowerMeter, launchCast, updateCast,
   updateWaiting, drawBiteMarker, roundRect,
@@ -58,6 +59,9 @@ const state = {
   depth: 1, // 0 surface, 1 midwater, 2 deep — species live at depths
   wind: 1, // -2..2, drifts the cast; changes with spot and hour
   dayGoal: 500,
+  contracts: freshContracts(),
+  streak: 0, // clean landings in a row; each adds +5% (max +20%)
+  hotspotHit: false,
   showLog: false,
   showShop: false,
   message: 'Hold click or Space to charge your cast — release to let it fly.',
@@ -89,7 +93,8 @@ const actions = {
       state.power = 0;
       state.powerDir = 1;
     } else if (state.phase === 'waiting' && state.wait.biting) {
-      const fish = rollFish(state.spot, state.timeOfDay, rareBonus(state), rng, state.depth);
+      const fish = rollFish(state.spot, state.timeOfDay, rareBonus(state) + (state.hotspotHit ? 1.2 : 0), rng, state.depth);
+      fish.hotspot = state.hotspotHit;
       fish.perfect = state.wait.biteWindow > 0.55; // struck in first third
       startFight(state, fish);
       say(fish.perfect ? 'PERFECT STRIKE! +15% value — hold to reel, stay in the green.'
@@ -164,14 +169,16 @@ function setupShot(name) {
     state.fight.y = WATER_Y - 58;
     state.fight.jumping = 1;
     state.fight.jumpT = 0.42;
-    state.fight.angle = -0.38;
+    state.fight.angle = 0.34;
+    state.streak = 2;
+    state.contracts[0].done = true;
     state.splashes.push({ x: 905, y: WATER_Y + 40, t: 0.3, big: true });
     state.fight.tension = 0.63;
     state.fight.stamina = 0.62;
     state.fight.behavior = 'Jumping!';
     state.depth = 2; state.wind = 1;
     state.fight.dist = 0.52;
-    state.fight.vx = 120;
+    state.fight.vx = -120;
     say('Hooked! Hold to reel — keep the needle in the green.');
   } else if (name === 'bite') {
     state.timeOfDay = 'dawn';
@@ -185,8 +192,10 @@ function setupShot(name) {
     state.phase = 'waiting';
     state.bobber = { x: 860, y: WATER_Y + 74 };
     state.wait = { t: 3, biteAt: 3, nibbles: [], nibbleIdx: 3, dip: 1, biting: true, biteWindow: 0.62 };
+    state.hotspotHit = true;
+    state.streak = 1;
     state.splashes.push({ x: 860, y: WATER_Y + 78, t: 0.25, big: true });
-    say('BITE! Strike now — early strike = PERFECT +15%.');
+    say('HOTSPOT HIT! BITE — strike now!');
   } else if (name === 'cast') {
     state.timeOfDay = 'dawn';
     state.spot = 'reeds';
@@ -201,14 +210,21 @@ function setupShot(name) {
   } else if (name === 'catch') {
     state.timeOfDay = 'noon';
     state.spot = 'dock';
-    state.coins = 232;
-    state.dayWorth = 268;
-    seedCatch('bluegill', 0.61, 9);
+    state.coins = 379;
+    state.dayWorth = 415;
+    state.streak = 3;
+    state.contracts[0].done = true;
+    state.contracts[1].done = true;
+    seedCatch('pike', 1.84, 66);
     seedCatch('bass', 2.84, 85);
     seedCatch('trout', 1.42, 37);
     seedCatch('koi', 3.12, 137);
     state.lastCatch = state.log[state.log.length - 1];
     state.lastCatch.isPB = true;
+    state.lastCatch.perfect = true;
+    state.lastCatch.hotspot = true;
+    state.lastCatch.streak = 2;
+    state.lastCatch.contractsDone = ['Land a fish over 3 kg +90'];
     state.depth = 0;
     state.phase = 'caught';
     state.showLog = true;
@@ -266,16 +282,20 @@ function update(dt) {
     const result = updateFight(state, dt, state.holding);
     if (result === 'landed') {
       const entry = recordCatch(state, state.fight.fish);
+      entry.contractsDone = checkContracts(state, entry);
+      state.streak += 1;
       state.lastCatch = entry;
       state.phase = 'caught';
       sfx.catchChime(entry.value >= 120);
       sfx.fishSplash(true);
       say('Landed a ' + entry.name + ', ' + entry.weight.toFixed(2) + ' kg!');
     } else if (result === 'snapped') {
+      state.streak = 0;
       state.phase = 'idle';
       sfx.lineSnap();
       say('The line snapped! Ease off when the needle runs hot.');
     } else if (result === 'escaped') {
+      state.streak = 0;
       state.phase = 'idle';
       say('Too much slack — it shook the hook.');
     }
@@ -315,6 +335,28 @@ function drawHud() {
   ctx.fillStyle = '#ffe9b8'; ctx.font = 'bold 16px Georgia, serif';
   const windTxt = state.wind === 0 ? 'calm' : (state.wind > 0 ? '→'.repeat(state.wind) : '←'.repeat(-state.wind));
   ctx.fillText('🎯 Day goal ' + state.dayGoal + '   ·   Depth: ' + DEPTH_LABEL[state.depth] + ' ↑↓   ·   Wind ' + windTxt, 28, 99);
+  // Forecast + contract chips (right): what bites here, what pays extra.
+  const biting = bitingNow(state.spot, state.timeOfDay, state.depth).slice(0, 3)
+    .map((sp) => sp.name).join(' · ');
+  const forecast = state.showLog ? '' : '🐠 Biting now (' + DEPTH_LABEL[state.depth] + '): ' + biting;
+  ctx.font = 'bold 15px Georgia, serif';
+  const fw = ctx.measureText(forecast).width + 28;
+  if (forecast) {
+    ctx.fillStyle = 'rgba(10,22,34,0.75)';
+    roundRect(ctx, W - 18 - fw, 80, fw, 30, 9); ctx.fill();
+    ctx.fillStyle = '#bfe8d8';
+    ctx.fillText(forecast, W - 18 - fw + 14, 100);
+  }
+  const contract = nextContract(state);
+  const contractTxt = contract
+    ? '📜 Contract: ' + contract.label + '  +' + contract.reward
+      + (state.streak ? '   ·   🔥 streak x' + state.streak : '')
+    : '📜 All contracts done!  +' + '240' + (state.streak ? '   ·   🔥 streak x' + state.streak : '');
+  const cw = ctx.measureText(contractTxt).width + 28;
+  ctx.fillStyle = 'rgba(10,22,34,0.75)';
+  roundRect(ctx, 18, 116, cw, 30, 9); ctx.fill();
+  ctx.fillStyle = '#ffe9b8';
+  ctx.fillText(contractTxt, 32, 136);
   // Bottom hint + message.
   ctx.fillStyle = 'rgba(10,22,34,0.72)';
   roundRect(ctx, 18, H - 52, W - 36, 40, 12);
@@ -386,6 +428,11 @@ function draw() {
   drawWater(ctx, W, H, state.timeOfDay, state.t);
   if (state.spot === 'channel') drawDeepChannel(ctx, state.t);
   drawShadows();
+  drawLilyPads(ctx, state.timeOfDay, state.t, state.spot);
+  if (!state.showShop && !state.showLog
+    && (state.phase === 'idle' || state.phase === 'charging' || state.phase === 'waiting')) {
+    drawHotspot(ctx, state, state.t);
+  }
   drawReeds(ctx, W, state.timeOfDay, state.t, state.spot === 'reeds');
   drawDock(ctx, state.timeOfDay, state.t);
 
